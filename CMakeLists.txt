@@ -13,7 +13,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBFREENECT REQUIRED IMPORTED_TARGET libfreenect)
 
 add_library(kinectv1_ros2_component SHARED
-  src/kinect_driver_node.cpp
+  src/kinectv1_ros2_node.cpp
 )
 
 target_compile_features(kinectv1_ros2_component PUBLIC cxx_std_17)
