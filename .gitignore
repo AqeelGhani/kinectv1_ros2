@@ -1,0 +1,49 @@
+# ROS 2 / colcon build artifacts
+build/
+install/
+log/
+COLCON_IGNORE
+
+# C++ / CMake build artifacts
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.o
+*.so
+*.a
+*.dylib
+*.dll
+*.exe
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# ROS bags & data recordings
+*.bag
+*.db3
+*.mcap
+recordings/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.clangd/
+.cache/
+compile_commands.json
+
+# OS-specific files
+.DS_Store
+Thumbs.db
