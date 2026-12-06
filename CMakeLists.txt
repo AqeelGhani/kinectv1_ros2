@@ -1,4 +1,4 @@
-CMAKE_MINIMUM_REQUIRED_VERSION(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 project(kinectv1_ros2)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -7,7 +7,9 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-
+find_package(rclcpp_components REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(image_transport REQUIRED)
 find_package(PkgConfig REQUIRED)
 
 pkg_check_modules(LIBFREENECT REQUIRED IMPORTED_TARGET libfreenect)
@@ -26,7 +28,8 @@ target_include_directories(kinectv1_ros2_component PUBLIC
 ament_target_dependencies(kinectv1_ros2_component
   rclcpp
   rclcpp_components
-
+  sensor_msgs
+  image_transport
 )
 
 target_link_libraries(kinectv1_ros2_component
@@ -34,8 +37,8 @@ target_link_libraries(kinectv1_ros2_component
 )
 
 rclcpp_components_register_node(kinectv1_ros2_component
-  PLUGIN "kinect_driver::KinectDriverNode"
-  EXECUTABLE kinect_driver_node
+  PLUGIN "kinectv1_ros2::KinectV1ROS2Pub"
+  EXECUTABLE kinectv1_ros2_node
 )
 
 install(TARGETS kinectv1_ros2_component
@@ -46,10 +49,6 @@ install(TARGETS kinectv1_ros2_component
 
 install(DIRECTORY include/
   DESTINATION include
-)
-
-install(DIRECTORY launch config
-  DESTINATION share/${PROJECT_NAME}
 )
 
 if(BUILD_TESTING)
