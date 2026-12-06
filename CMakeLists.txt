@@ -11,6 +11,7 @@ find_package(rclcpp_components REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(PkgConfig REQUIRED)
+find_package(camera_info_manager REQUIRED)
 
 pkg_check_modules(LIBFREENECT REQUIRED IMPORTED_TARGET libfreenect)
 
@@ -30,6 +31,7 @@ ament_target_dependencies(kinectv1_ros2_component
   rclcpp_components
   sensor_msgs
   image_transport
+  camera_info_manager
 )
 
 target_link_libraries(kinectv1_ros2_component

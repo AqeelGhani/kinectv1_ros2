@@ -18,10 +18,37 @@ KinectV1ROS2Pub::KinectV1ROS2Pub(const rclcpp::NodeOptions & options)
     use_ir_ = this->declare_parameter<bool>("use_ir", false);
     ir_frame_id_ = this->declare_parameter<std::string>("ir_frame_id", "kinect_ir_optical_frame");
     reliable_qos_ = this->declare_parameter<bool>("reliable_qos", false);
+    std::string rgb_info_url = this->declare_parameter<std::string>("rgb_camera_info_url", "");
+    std::string ir_info_url = this->declare_parameter<std::string>("ir_camera_info_url", "");
+    std::string depth_info_url = this->declare_parameter<std::string>("depth_camera_info_url", "");
+    std::string active_video_url = use_ir_ ? ir_info_url : rgb_info_url;
 
     if (depth_registered_) {
         depth_frame_id_ = rgb_frame_id_;
     }
+
+    if (depth_info_url.empty()) {
+        depth_info_url = depth_registered_ ? rgb_info_url : ir_info_url;
+    }
+    
+    video_cinfo_mgr_ = std::make_shared<camera_info_manager::CameraInfoManager>(this, use_ir_ ? "kinect_ir" : "kinect_rgb", active_video_url);
+    depth_cinfo_mgr_ = std::make_shared<camera_info_manager::CameraInfoManager>(this, "kinect_depth", depth_info_url);
+
+    auto set_default_info = [](const std::shared_ptr<camera_info_manager::CameraInfoManager> & mgr) {
+        if (!mgr->isCalibrated()) {
+            sensor_msgs::msg::CameraInfo info;
+            info.width = 640;
+            info.height = 480;
+            info.distortion_model = "plumb_bob";
+            info.d = {0.0, 0.0, 0.0, 0.0, 0.0};
+            info.k = {525.0, 0.0, 319.5, 0.0, 525.0, 239.5, 0.0, 0.0, 1.0};
+            info.r = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+            info.p = {525.0, 0.0, 319.5, 0.0, 0.0, 525.0, 239.5, 0.0, 0.0, 0.0, 1.0, 0.0};
+            mgr->setCameraInfo(info);
+        }
+    };
+    set_default_info(video_cinfo_mgr_);
+    set_default_info(depth_cinfo_mgr_);
 
     rmw_qos_profile_t qos = rmw_qos_profile_sensor_data;
     if (reliable_qos_) {
@@ -221,31 +248,6 @@ void KinectV1ROS2Pub::capture_loop() {
 
 }
 
-sensor_msgs::msg::CameraInfo KinectV1ROS2Pub::build_camera_info(const std_msgs::msg::Header & header) const {
-    sensor_msgs::msg::CameraInfo info;
-    info.header = header;
-    info.width = 640;
-    info.height = 480;
-    info.distortion_model = "plumb_bob";
-    info.d = {0.0, 0.0, 0.0, 0.0, 0.0};
-
-    constexpr double fx = 525.0;
-    constexpr double fy = 525.0;
-    constexpr double cx = 319.5;
-    constexpr double cy = 239.5;
-
-    info.k = {fx, 0.0, cx,
-              0.0, fy, cy,
-              0.0, 0.0, 1.0};
-    info.r = {1.0, 0.0, 0.0,
-              0.0, 1.0, 0.0,
-              0.0, 0.0, 1.0};
-    info.p = {fx, 0.0, cx, 0.0,
-              0.0, fy, cy, 0.0,
-              0.0, 0.0, 1.0, 0.0};
-    return info;
-}
-
 void KinectV1ROS2Pub::publish_loop() {
     while (running_.load() && rclcpp::ok()) {
         std::unique_lock<std::mutex> lock(frame_mutex_);
@@ -288,10 +290,14 @@ void KinectV1ROS2Pub::publish_loop() {
         lock.unlock();
 
         if (pub_video) {
-            video_publisher_.publish(video, build_camera_info(video.header));
+            auto video_info = video_cinfo_mgr_->getCameraInfo();
+            video_info.header = video.header;
+            video_publisher_.publish(video, video_info);
         }
         if (pub_depth) {
-            depth_publisher_.publish(depth, build_camera_info(depth.header));
+            auto depth_info = depth_cinfo_mgr_->getCameraInfo();
+            depth_info.header = depth.header;
+            depth_publisher_.publish(depth, depth_info);
         }
     }
 }

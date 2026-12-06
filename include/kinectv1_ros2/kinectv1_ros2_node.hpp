@@ -7,12 +7,14 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <memory>
 
 #include "image_transport/image_transport.hpp"
 #include "libfreenect/libfreenect.h"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/camera_info.hpp"
 #include "sensor_msgs/msg/image.hpp"
+#include "camera_info_manager/camera_info_manager.hpp"
 
 namespace kinectv1_ros2 {
 
@@ -24,7 +26,6 @@ public:
 private:
     void capture_loop();
     void publish_loop();
-    sensor_msgs::msg::CameraInfo build_camera_info(const std_msgs::msg::Header & header) const;
 
     static void video_callback(freenect_device * dev, void * video, uint32_t timestamp);
     static void depth_callback(freenect_device * dev, void * depth, uint32_t timestamp);
@@ -40,6 +41,8 @@ private:
     std::string ir_frame_id_;
     std::string depth_frame_id_;
     bool reliable_qos_{false};
+    std::shared_ptr<camera_info_manager::CameraInfoManager> video_cinfo_mgr_;
+    std::shared_ptr<camera_info_manager::CameraInfoManager> depth_cinfo_mgr_;
 
     // libfreenect handles
     freenect_context * f_ctx_{nullptr};
