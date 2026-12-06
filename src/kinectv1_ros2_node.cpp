@@ -88,6 +88,7 @@ void KinectV1ROS2Pub::depth_callback(freenect_device * dev, void * depth, uint32
 
 void KinectV1ROS2Pub::on_video_frame(void * video) {
     std::lock_guard<std::mutex> lock(frame_mutex_);
+    last_video_ns_.store(this->now().nanoseconds());
     video_stamp_ = this->now();
     std::memcpy(video_staging_.data(), video, video_staging_.size());
     has_new_video_frame_ = true;
@@ -96,6 +97,7 @@ void KinectV1ROS2Pub::on_video_frame(void * video) {
 
 void KinectV1ROS2Pub::on_depth_frame(void * depth) {
     std::lock_guard<std::mutex> lock(frame_mutex_);
+    last_depth_ns_.store(this->now().nanoseconds());
     depth_stamp_ = this->now();
     std::memcpy(depth_staging_.data(), depth, depth_staging_.size() * sizeof(uint16_t));
     has_new_depth_frame_ = true;
@@ -103,78 +105,120 @@ void KinectV1ROS2Pub::on_depth_frame(void * depth) {
 }
 
 void KinectV1ROS2Pub::capture_loop() {
-    RCLCPP_INFO(this->get_logger(), "Initializing Kinect V1 (device_index=%d)...", device_index_);
-
-    while (freenect_init(&f_ctx_, nullptr) < 0 && running_.load() && rclcpp::ok()) {
-        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
-                              "Failed to initialize libfreenect. Retrying...");
-        rclcpp::sleep_for(250ms);
-    }
-    if (!running_.load() || !rclcpp::ok()) return;
-
-    RCLCPP_INFO(this->get_logger(), "Initializing Kinect V1 Sucsesfull!!! Searching for The Device...");
-
-    freenect_select_subdevices(f_ctx_, FREENECT_DEVICE_CAMERA);
-
-    while (freenect_num_devices(f_ctx_) <= device_index_ && running_.load() && rclcpp::ok()) {
-        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
-                              "Kinect not found. Waiting for device...");
-        rclcpp::sleep_for(250ms);
-    }
-    if (!running_.load() || !rclcpp::ok()) return;
-
-    RCLCPP_INFO(this->get_logger(), "%d Device FOUND!!! Opening the Kinect...", freenect_num_devices(f_ctx_));
-
-    while (freenect_open_device(f_ctx_, &f_dev_, device_index_) < 0 && running_.load() && rclcpp::ok()) {
-        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
-                              "Failed to open Kinect device. Retrying...");
-        rclcpp::sleep_for(250ms);
-    }
-    if (!running_.load() || !rclcpp::ok()) return;
-
-    RCLCPP_INFO(this->get_logger(), "Kinect is Opened!!!");
-
-    freenect_set_user(f_dev_, this);
-
-    freenect_video_format video_fmt = use_ir_ ? FREENECT_VIDEO_IR_8BIT : FREENECT_VIDEO_RGB;
-    freenect_depth_format depth_fmt = depth_registered_ ? FREENECT_DEPTH_REGISTERED : FREENECT_DEPTH_MM;
-
-    freenect_set_video_mode(f_dev_, freenect_find_video_mode(FREENECT_RESOLUTION_MEDIUM, video_fmt));
-    freenect_set_depth_mode(f_dev_, freenect_find_depth_mode(FREENECT_RESOLUTION_MEDIUM, depth_fmt));
-
-    freenect_set_video_callback(f_dev_, video_callback);
-    freenect_set_depth_callback(f_dev_, depth_callback);
-
-    int video_retries = 0;
-    while (freenect_start_video(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
-        if (++video_retries >= 5) {
-            RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect video stream after 5 attempts.");
-            return;
-        }
-        RCLCPP_WARN(this->get_logger(), "Retrying video stream start (%d/5)...", video_retries);
-        rclcpp::sleep_for(200ms);
-    }
-
-    int depth_retries = 0;
-    while (freenect_start_depth(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
-        if (++depth_retries >= 5) {
-            RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect depth stream after 5 attempts.");
-            return;
-        }
-        RCLCPP_WARN(this->get_logger(), "Retrying depth stream start (%d/5)...", depth_retries);
-        rclcpp::sleep_for(200ms);
-    }
-
-    RCLCPP_INFO(this->get_logger(), "Kinect V1 streaming started.");
-
-    timeval timeout{0, 10000};  // 10 ms
-    while (running_.load() && rclcpp::ok()) {
-        if (freenect_process_events_timeout(f_ctx_, &timeout) < 0) {
+    while (running_.load() && rclcpp::ok()){
+        RCLCPP_INFO(this->get_logger(), "Initializing Kinect V1 (device_index=%d)...", device_index_);
+    
+        while (freenect_init(&f_ctx_, nullptr) < 0 && running_.load() && rclcpp::ok()) {
             RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
-                                  "libfreenect event processing error.");
-            rclcpp::sleep_for(100ms);
+                                  "Failed to initialize libfreenect. Retrying...");
+            rclcpp::sleep_for(250ms);
+        }
+        if (!running_.load() || !rclcpp::ok()) break;
+    
+        RCLCPP_INFO(this->get_logger(), "Initializing Kinect V1 Sucsesfull!!! Searching for The Device...");
+    
+        freenect_select_subdevices(f_ctx_, FREENECT_DEVICE_CAMERA);
+    
+        while (freenect_num_devices(f_ctx_) <= device_index_ && running_.load() && rclcpp::ok()) {
+            RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
+                                  "Kinect not found. Waiting for device...");
+            rclcpp::sleep_for(250ms);
+        }
+        if (!running_.load() || !rclcpp::ok()) break;
+
+        rclcpp::sleep_for(1000ms);
+    
+        RCLCPP_INFO(this->get_logger(), "%d Device FOUND!!! Opening the Kinect...", freenect_num_devices(f_ctx_));
+    
+        while (freenect_open_device(f_ctx_, &f_dev_, device_index_) < 0 && running_.load() && rclcpp::ok()) {
+            RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
+                                  "Failed to open Kinect device. Retrying...");
+            rclcpp::sleep_for(250ms);
+        }
+        if (!running_.load() || !rclcpp::ok()) break;
+    
+        RCLCPP_INFO(this->get_logger(), "Kinect is Opened!!!");
+    
+        freenect_set_user(f_dev_, this);
+    
+        freenect_video_format video_fmt = use_ir_ ? FREENECT_VIDEO_IR_8BIT : FREENECT_VIDEO_RGB;
+        freenect_depth_format depth_fmt = depth_registered_ ? FREENECT_DEPTH_REGISTERED : FREENECT_DEPTH_MM;
+    
+        freenect_set_video_mode(f_dev_, freenect_find_video_mode(FREENECT_RESOLUTION_MEDIUM, video_fmt));
+        freenect_set_depth_mode(f_dev_, freenect_find_depth_mode(FREENECT_RESOLUTION_MEDIUM, depth_fmt));
+    
+        freenect_set_video_callback(f_dev_, video_callback);
+        freenect_set_depth_callback(f_dev_, depth_callback);
+    
+        bool stream_ok = true;
+
+        int video_retries = 0;
+        while (freenect_start_video(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
+            if (++video_retries >= 5) {
+                RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect video stream after 5 attempts.");
+                stream_ok = false;
+                break;
+            }
+            RCLCPP_WARN(this->get_logger(), "Retrying video stream start (%d/5)...", video_retries);
+            rclcpp::sleep_for(200ms);
+        }
+    
+        int depth_retries = 0;
+        while (freenect_start_depth(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
+            if (++depth_retries >= 5) {
+                RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect depth stream after 5 attempts.");
+                stream_ok = false;
+                break;
+            }
+            RCLCPP_WARN(this->get_logger(), "Retrying depth stream start (%d/5)...", depth_retries);
+            rclcpp::sleep_for(200ms);
+        }
+        
+        if (stream_ok && running_.load() && rclcpp::ok()){
+            RCLCPP_INFO(this->get_logger(), "Kinect V1 streaming started.");
+
+            const int64_t start_ns = this->now().nanoseconds();
+            last_video_ns_.store(start_ns);
+            last_depth_ns_.store(start_ns);
+        
+            timeval timeout{0, 10000};  // 10 ms
+            int error_count = 0;
+            constexpr int64_t kStreamTimeoutNs = 3'000'000'000;
+            
+            while (running_.load() && rclcpp::ok()) {
+                if (freenect_process_events_timeout(f_ctx_, &timeout) < 0) {
+                    if (++error_count >= 10){
+                        RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 2000, "Lost connection to Kinect V1. Attempting to reconnect...");
+                        break;
+                    }
+                    rclcpp::sleep_for(100ms);
+                } else {
+                    error_count = 0;
+
+                    const int64_t current_ns = this->now().nanoseconds();
+                    if ((current_ns - last_video_ns_.load()) > kStreamTimeoutNs || (current_ns - last_depth_ns_.load()) > kStreamTimeoutNs) {
+                        RCLCPP_WARN(this->get_logger(), "Kinect stream stalled (no frames for 3s). Reconnecting...");
+                        break;
+                    }
+                }
+            }
+        }
+        if (f_dev_ != nullptr) {
+            freenect_stop_video(f_dev_);
+            freenect_stop_depth(f_dev_);
+            freenect_close_device(f_dev_);
+            f_dev_ = nullptr;
+        }
+        if (f_ctx_ != nullptr) {
+            freenect_shutdown(f_ctx_);
+            f_ctx_ = nullptr;
+        }
+    
+        if (running_.load() && rclcpp::ok()) {
+            rclcpp::sleep_for(500ms);
         }
     }
+
 }
 
 sensor_msgs::msg::CameraInfo KinectV1ROS2Pub::build_camera_info(const std_msgs::msg::Header & header) const {

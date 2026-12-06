@@ -53,6 +53,8 @@ private:
     std::condition_variable frame_cv_;
     std::thread capture_thread_;
     std::thread publish_thread_;
+    std::atomic<int64_t> last_video_ns_{0};
+    std::atomic<int64_t> last_depth_ns_{0};
 
     // Staging buffers
     rclcpp::Time video_stamp_;
