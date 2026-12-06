@@ -69,8 +69,8 @@ KinectV1ROS2Pub::KinectV1ROS2Pub(const rclcpp::NodeOptions & options)
     this->declare_parameter<std::vector<std::string>>("kinect.video.enable_pub_plugins", video_publisher_plugin);
     this->declare_parameter<std::vector<std::string>>("kinect.depth.enable_pub_plugins", depth_publisher_plugin);
 
-    video_publisher_ = image_transport::create_camera_publisher(this, "kinect/video", qos);
-    depth_publisher_ = image_transport::create_camera_publisher(this, "kinect/depth", qos);
+    video_publisher_ = image_transport::create_camera_publisher(this, "kinect/video/image_raw", qos);
+    depth_publisher_ = image_transport::create_camera_publisher(this, "kinect/depth/image_raw", qos);
 
     video_staging_.resize(use_ir_ ? (640 * 480) : (640 * 480 * 3));
     depth_staging_.resize(640 * 480);
