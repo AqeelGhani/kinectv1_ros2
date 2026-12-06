@@ -36,7 +36,7 @@ All Kinect v1 devices share Microsoft's USB Vendor ID (`0x045e`), exposing three
 
 ## 2. Installation & Setup on Ubuntu Linux
 
-### 2.1 Option A: Install Pre-Built Packages via `apt`
+### 2.1 Option A: Install Pre-Built Packages via `apt` (Not Recommended)
 
 Ubuntu's `universe` repository packages `libfreenect` (version `0.5.3` on Ubuntu 22.04 Jammy and Ubuntu 24.04 Noble):
 
@@ -57,7 +57,7 @@ sudo apt install -y \
 
 * `libfreenect-doc`: Offline Doxygen HTML documentation in `/usr/share/doc/libfreenect-doc/html/index.html`.
 
-> **Why build from source instead?** Ubuntu's `0.5.3` package lacks several years of upstream bug fixes (`v0.5.4` through `v0.6.4` / `0.7.5`), modern OpenGL imports, and `c_sync` thread-unlocking fixes.
+> **Why build from source instead?** Ubuntu's `0.5.3` package lacks several years of upstream bug fixes (`v0.5.4` through `v0.6.4` / `0.7.5`), modern OpenGL imports, and `c_sync` thread-unlocking fixes. Also, while testing using `kinectv1_ros2` the apt package make this ros2 package doens't work correctly. It is recomended to uninstall this binary package before using `kinectv1_ros2`.
 
 ### 2.2 Option B: Build Upstream from Source (Recommended)
 
