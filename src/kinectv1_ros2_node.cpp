@@ -145,8 +145,25 @@ void KinectV1ROS2Pub::capture_loop() {
     freenect_set_video_callback(f_dev_, video_callback);
     freenect_set_depth_callback(f_dev_, depth_callback);
 
-    freenect_start_video(f_dev_);
-    freenect_start_depth(f_dev_);
+    int video_retries = 0;
+    while (freenect_start_video(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
+        if (++video_retries >= 5) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect video stream after 5 attempts.");
+            return;
+        }
+        RCLCPP_WARN(this->get_logger(), "Retrying video stream start (%d/5)...", video_retries);
+        rclcpp::sleep_for(200ms);
+    }
+
+    int depth_retries = 0;
+    while (freenect_start_depth(f_dev_) < 0 && running_.load() && rclcpp::ok()) {
+        if (++depth_retries >= 5) {
+            RCLCPP_ERROR(this->get_logger(), "Failed to start Kinect depth stream after 5 attempts.");
+            return;
+        }
+        RCLCPP_WARN(this->get_logger(), "Retrying depth stream start (%d/5)...", depth_retries);
+        rclcpp::sleep_for(200ms);
+    }
 
     RCLCPP_INFO(this->get_logger(), "Kinect V1 streaming started.");
 
