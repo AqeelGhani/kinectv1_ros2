@@ -66,8 +66,8 @@ KinectV1ROS2Pub::KinectV1ROS2Pub(const rclcpp::NodeOptions & options)
         "image_transport/compressedDepth"
     };
 
-    this->declare_parameter<std::vector<std::string>>("kinect.video.enable_pub_plugins", video_publisher_plugin);
-    this->declare_parameter<std::vector<std::string>>("kinect.depth.enable_pub_plugins", depth_publisher_plugin);
+    this->declare_parameter<std::vector<std::string>>("kinect.video.image_raw.enable_pub_plugins", video_publisher_plugin);
+    this->declare_parameter<std::vector<std::string>>("kinect.depth.image_raw.enable_pub_plugins", depth_publisher_plugin);
 
     video_publisher_ = image_transport::create_camera_publisher(this, "kinect/video/image_raw", qos);
     depth_publisher_ = image_transport::create_camera_publisher(this, "kinect/depth/image_raw", qos);
