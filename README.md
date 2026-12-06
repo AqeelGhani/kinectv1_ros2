@@ -2,6 +2,8 @@
 
 A lightweight, resilient ROS 2 C++17 wrapper for the **Microsoft Kinect V1 (1414 / 1473 / K4W)** built on `libfreenect` and `rclcpp_components`. Designed for low-latency 3D scanning and general-purpose robotics, it features hot-plug support, automatic reconnection, a stream watchdog, and `camera_info_manager` integration.
 
+![KinectV1 ROS2 Demo](https://github.com/user-attachments/assets/57c26c0e-9de0-4f3c-bd25-a07b508a5c60)
+
 ## Features
 
 * **Resilient Device Handling:**
