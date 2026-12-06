@@ -19,6 +19,10 @@ KinectV1ROS2Pub::KinectV1ROS2Pub(const rclcpp::NodeOptions & options)
     ir_frame_id_ = this->declare_parameter<std::string>("ir_frame_id", "kinect_ir_optical_frame");
     reliable_qos_ = this->declare_parameter<bool>("reliable_qos", false);
 
+    if (depth_registered_) {
+        depth_frame_id_ = rgb_frame_id_;
+    }
+
     rmw_qos_profile_t qos = rmw_qos_profile_sensor_data;
     if (reliable_qos_) {
       qos.reliability = RMW_QOS_POLICY_RELIABILITY_RELIABLE;
